@@ -1,0 +1,14 @@
+name: ZthLobby
+version: '${project.version}'
+main: ink.magma.zthlobby.ZthLobby
+api-version: '1.21'
+authors: [MagmaBlock]
+description: Lightweight lobby features - double jump, world protection, new player spawn
+softdepend: [HuskHomes]
+permissions:
+  zthlobby.bypass.doublejump:
+    description: Bypass double jump handling
+    default: false
+  zthlobby.bypass.worldsettings:
+    description: Bypass world protection settings
+    default: false
