@@ -2,7 +2,7 @@
 
 ## 概述
 
-替代 DeluxeHub，仅保留实际使用的功能。DeluxeHub 5.4MB，实际只用 4 项，且 3.7.5 二段跳有 regression。
+替代 DeluxeHub + ZthPatches(lobby部分) + ZthLobbyFix，仅保留 lobby 实际使用的功能。DeluxeHub 5.4MB，实际只用 3 项，且 3.7.5 二段跳有 regression。
 
 ## 功能清单
 
@@ -89,6 +89,36 @@ join_settings:
 
 ---
 
+### 5. 新玩家出生点传送 (New Player Spawn Warp)
+
+合并 ZthPatches 的 `lobbyNewPlayerSpawnWarpName` 功能。
+
+- 监听 `PlayerJoinEvent`，检查 `!player.hasPlayedBefore()`
+- 若为首次加入，延迟 1 秒后通过 HuskHomes API 传送到配置的 warp
+- 若 warp 不存在或 HuskHomes 未安装，回退到世界出生点
+- 需添加 softdepend: HuskHomes
+
+**配置项**：
+```yaml
+new_player_spawn:
+  enabled: true
+  warp_name: lobby-new-player
+  delay_ticks: 20
+```
+
+**HuskHomes API 依赖**（provided scope）：
+```xml
+<dependency>
+    <groupId>com.github.WiIIiam278</groupId>
+    <artifactId>HuskHomes</artifactId>
+    <version>4.10</version>
+    <scope>provided</scope>
+</dependency>
+```
+需添加 JitPack 仓库：`https://jitpack.io`
+
+---
+
 ## 权限节点
 
 | 权限 | 说明 |
@@ -111,7 +141,8 @@ ZthLobby/
         │               ├── ZthLobby.java                # 主类，注册 Listener
         │               ├── DoubleJumpListener.java      # 二段跳
         │               ├── WorldProtectionListener.java # 世界保护
-        │               └── PlayerListener.java          # 加入灭火 + 重生飞行
+        │               ├── PlayerListener.java          # 加入灭火 + 重生飞行
+        │               └── NewPlayerSpawnListener.java  # 新玩家出生点传送
         └── resources/
             ├── plugin.yml
             └── config.yml
@@ -146,6 +177,10 @@ ZthLobby/
             <id>papermc</id>
             <url>https://repo.papermc.io/repository/maven-public/</url>
         </repository>
+        <repository>
+            <id>jitpack.io</id>
+            <url>https://jitpack.io</url>
+        </repository>
     </repositories>
 
     <dependencies>
@@ -153,6 +188,12 @@ ZthLobby/
             <groupId>io.papermc.paper</groupId>
             <artifactId>paper-api</artifactId>
             <version>1.21.4-R0.1-SNAPSHOT</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.github.WiIIiam278</groupId>
+            <artifactId>HuskHomes</artifactId>
+            <version>4.10</version>
             <scope>provided</scope>
         </dependency>
     </dependencies>
@@ -187,7 +228,8 @@ version: '${project.version}'
 main: ink.magma.zthlobby.ZthLobby
 api-version: '1.21'
 authors: [ MagmaBlock ]
-description: Lightweight lobby features - double jump, world protection
+description: Lightweight lobby features - double jump, world protection, new player spawn
+softdepend: [ HuskHomes ]
 permissions:
   zthlobby.bypass.doublejump:
     description: Bypass double jump handling
@@ -228,6 +270,12 @@ world_settings:
 # 加入处理
 join_settings:
   extinguish: true
+
+# 新玩家出生点传送（需要 HuskHomes）
+new_player_spawn:
+  enabled: true
+  warp_name: lobby-new-player
+  delay_ticks: 20  # 延迟传送（tick），0=立即
 ```
 
 ## 实现细节
@@ -252,6 +300,8 @@ public final class ZthLobby extends JavaPlugin {
             new WorldProtectionListener(this), this);
         getServer().getPluginManager().registerEvents(
             new PlayerListener(this), this);
+        getServer().getPluginManager().registerEvents(
+            new NewPlayerSpawnListener(this), this);
 
         getLogger().info("ZthLobby enabled");
     }
@@ -462,13 +512,103 @@ public class PlayerListener implements Listener {
 }
 ```
 
+### NewPlayerSpawnListener.java
+
+```java
+package ink.magma.zthlobby;
+
+import net.william278.huskhomes.api.HuskHomesAPI;
+import net.william278.huskhomes.position.World;
+import net.william278.huskhomes.user.BukkitUser;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.plugin.Plugin;
+
+import java.util.Optional;
+import java.util.logging.Level;
+
+public class NewPlayerSpawnListener implements Listener {
+
+    private final ZthLobby plugin;
+    private HuskHomesAPI huskHomesAPI;
+
+    public NewPlayerSpawnListener(ZthLobby plugin) {
+        this.plugin = plugin;
+    }
+
+    private Optional<HuskHomesAPI> getHuskHomes() {
+        if (huskHomesAPI != null)
+            return Optional.of(huskHomesAPI);
+        Plugin huskHomesPlugin = Bukkit.getPluginManager().getPlugin("HuskHomes");
+        if (huskHomesPlugin != null) {
+            huskHomesAPI = HuskHomesAPI.getInstance();
+            return Optional.of(huskHomesAPI);
+        }
+        return Optional.empty();
+    }
+
+    @EventHandler
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+
+        // 只处理首次加入的玩家
+        if (player.hasPlayedBefore()) return;
+
+        if (!plugin.getConfig().getBoolean("new_player_spawn.enabled", true))
+            return;
+
+        String warpName = plugin.getConfig()
+            .getString("new_player_spawn.warp_name", "lobby-new-player");
+        long delay = plugin.getConfig()
+            .getLong("new_player_spawn.delay_ticks", 20);
+
+        Runnable teleportTask = () -> {
+            Optional<HuskHomesAPI> api = getHuskHomes();
+            if (api.isEmpty()) {
+                plugin.getLogger().warning(
+                    "HuskHomes not found, cannot teleport new player to warp");
+                player.teleport(player.getWorld().getSpawnLocation());
+                return;
+            }
+
+            BukkitUser user = BukkitUser.adapt(player);
+            World world = World.from(
+                player.getWorld().getUID(), player.getWorld().getName());
+
+            api.get().getWarp(warpName).ifPresentOrElse(
+                warp -> api.get().teleportBuilder(user)
+                    .setTarget(warp)
+                    .toTimedTeleport()
+                    .execute(),
+                () -> {
+                    plugin.getLogger().warning(
+                        "Warp '" + warpName + "' not found, " +
+                        "teleporting new player to world spawn");
+                    player.teleport(player.getWorld().getSpawnLocation());
+                }
+            );
+        };
+
+        if (delay > 0) {
+            Bukkit.getScheduler().runTaskLater(
+                plugin, teleportTask, delay);
+        } else {
+            teleportTask.run();
+        }
+    }
+}
+```
+
 ## 部署步骤
 
 1. `mvn clean package` — 生成 `target/ZthLobby-1.0.0.jar`
-2. 将 JAR 复制到 `lobby/plugins/`
-3. 移除 `lobby/plugins/DeluxeHub-3.5.5.jar`
-4. 移除 `lobby/plugins/DeluxeHub/` 配置目录（不再需要）
-5. 移除 `lobby/plugins/ZthLobbyFix-1.0-SNAPSHOT.jar`（功能已合并）
+2. 将 JAR 复制到所有需要大厅功能的服务器 `plugins/`
+3. 在 lobby 服务器上：移除 `DeluxeHub-*.jar` + `DeluxeHub/` 目录
+4. 移除 `ZthLobbyFix-*.jar`（重生飞行功能已合并）
+5. ZthPatches 的 `lobbyNewPlayerSpawnWarpName` 功能已移至本插件，ZthPatches 可按需更新
 6. 重启服务器
 
 ## Git
@@ -478,5 +618,5 @@ cd /home/ria/projects/ZthLobby
 git init
 git remote add origin git@github.com:RIA-AED/ZthLobby.git
 git add -A
-git commit -m "feat: initial ZthLobby - lightweight DeluxeHub replacement"
+git commit -m "feat: initial ZthLobby - lightweight DeluxeHub + ZthPatches(lobby) replacement"
 ```
