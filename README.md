@@ -13,7 +13,7 @@ ZthLobby 是一个轻量级 Paper 大厅插件，用来替代当前大厅实际�
 ## 环境要求
 
 - Paper API `1.21`
-- Java `17` 或更高版本
+- Java `21` 或更高版本
 - Maven，用于从源码构建
 - HuskHomes，可选依赖；用于新玩家出生点传送
 
@@ -29,7 +29,7 @@ ZthLobby 监听 `PlayerToggleFlightEvent`，把生存/冒险模式玩家的飞�
 - 不处理创造模式和旁观模式玩家
 - 不处理 `disabled-worlds` 中列出的世界
 - 不处理拥有 `zthlobby.bypass.doublejump` 权限的玩家
-- 要求玩家脚下 2 格范围内存在固体方块，避免高空连续触发
+- 要求玩家脚下 2 格范围内存在固体方块或水，避免高空连续触发
 - 支持按秒配置冷却时间
 - 水平弹射力度和垂直弹射力度都可配置
 - 弹射后不会调用 `setAllowFlight(false)`
@@ -49,8 +49,6 @@ ZthLobby 监听 `PlayerToggleFlightEvent`，把生存/冒险模式玩家的飞�
 - 取消虚空伤害，并把玩家传送到当前世界出生点
 - 取消饥饿值消耗，并保持玩家满饥饿值
 - 隐藏玩家死亡消息
-
-配置中还保留了天气变化和生物生成的开关字段，但当前尚未实现对应监听逻辑。
 
 ### 加入灭火
 
@@ -100,16 +98,12 @@ world_settings:
   disable_fire_damage: true
   disable_drowning: true
   disable_death_message: true
-  disable_weather_change: false
-  disable_mob_spawning: false
 
 join_settings:
   extinguish: true
 
 new_player_spawn:
-  enabled: true
   warp_name: lobby-new-player
-  delay_ticks: 20
 ```
 
 ### `disabled-worlds`
@@ -143,8 +137,6 @@ disabled-worlds:
 | `disable_fire_damage` | 取消火焰、燃烧和岩浆伤害 |
 | `disable_drowning` | 取消溺水伤害 |
 | `disable_death_message` | 隐藏玩家死亡消息 |
-| `disable_weather_change` | 预留配置，当前未使用 |
-| `disable_mob_spawning` | 预留配置，当前未使用 |
 
 ### `join_settings`
 
@@ -156,9 +148,14 @@ disabled-worlds:
 
 | 配置项 | 说明 |
 | --- | --- |
-| `enabled` | 是否启用新玩家首次加入传送 |
 | `warp_name` | HuskHomes warp 名称 |
-| `delay_ticks` | 延迟传送时间，单位 tick；`0` 表示立即执行 |
+
+新玩家相关处理遵循以下逻辑：
+
+- 以 `zth.rules.agreed` 权限作为是否接管的判断
+- 接管 `PlayerLoginEvent`、`PlayerSpawnLocationEvent`、`PlayerRespawnEvent` 和 `/spawn`、`/cmi spawn`
+- 通过 HuskHomes 将玩家传送到配置的 warp
+- 如果 HuskHomes 不可用或 warp 不存在，则跳过传送
 
 ## 构建
 
@@ -169,13 +166,13 @@ mvn clean package
 构建完成后，插件 JAR 位于：
 
 ```text
-target/ZthLobby-1.0.0.jar
+target/ZthLobby-1.1.0.jar
 ```
 
 ## 部署
 
 1. 执行 `mvn clean package` 构建插件。
-2. 将 `target/ZthLobby-1.0.0.jar` 复制到服务器的 `plugins/` 目录。
+2. 将 `target/ZthLobby-1.1.0.jar` 复制到服务器的 `plugins/` 目录。
 3. 从 `plugins/` 目录移除旧的 DeluxeHub JAR。
 4. 如果不再需要旧配置，移除 DeluxeHub 的配置目录。
 5. 移除旧的 `ZthLobbyFix` JAR，因为重生恢复飞行功能已经合并进 ZthLobby。

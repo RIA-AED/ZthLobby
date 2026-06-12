@@ -59,8 +59,6 @@ world_settings:
   disable_fire_damage: true
   disable_drowning: true
   disable_death_message: true
-  disable_weather_change: false    # 预留，当前关闭
-  disable_mob_spawning: false     # 预留，当前关闭
 ```
 
 ---
@@ -159,7 +157,7 @@ ZthLobby/
 
     <groupId>ink.magma</groupId>
     <artifactId>ZthLobby</artifactId>
-    <version>1.0.0</version>
+<version>1.1.0</version>
     <packaging>jar</packaging>
 
     <name>ZthLobby</name>
@@ -264,8 +262,6 @@ world_settings:
   disable_fire_damage: true
   disable_drowning: true
   disable_death_message: true
-  disable_weather_change: false
-  disable_mob_spawning: false
 
 # 加入处理
 join_settings:
@@ -604,7 +600,7 @@ public class NewPlayerSpawnListener implements Listener {
 
 ## 部署步骤
 
-1. `mvn clean package` — 生成 `target/ZthLobby-1.0.0.jar`
+1. `mvn clean package` — 生成 `target/ZthLobby-1.1.0.jar`
 2. 将 JAR 复制到所有需要大厅功能的服务器 `plugins/`
 3. 在 lobby 服务器上：移除 `DeluxeHub-*.jar` + `DeluxeHub/` 目录
 4. 移除 `ZthLobbyFix-*.jar`（重生飞行功能已合并）

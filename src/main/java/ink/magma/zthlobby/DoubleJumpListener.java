@@ -2,6 +2,7 @@ package ink.magma.zthlobby;
 
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -42,7 +43,7 @@ public final class DoubleJumpListener implements Listener {
             return;
         }
 
-        if (player.isOnGround() || hasSolidGroundNearby(player.getLocation())) {
+        if (player.isOnGround() || hasGroundNearby(player.getLocation())) {
             player.setAllowFlight(true);
         }
     }
@@ -58,7 +59,7 @@ public final class DoubleJumpListener implements Listener {
         event.setCancelled(true);
         player.setFlying(false);
 
-        if (!hasSolidGroundNearby(player.getLocation()) || isCoolingDown(player)) {
+        if (!hasGroundNearby(player.getLocation()) || isCoolingDown(player)) {
             return;
         }
 
@@ -101,11 +102,12 @@ public final class DoubleJumpListener implements Listener {
         return plugin.getConfig().getStringList("disabled-worlds").contains(worldName);
     }
 
-    private boolean hasSolidGroundNearby(Location location) {
+    private boolean hasGroundNearby(Location location) {
         Location check = location.clone();
         for (int y = 1; y <= 2; y++) {
             check.subtract(0, 1, 0);
-            if (check.getBlock().getType().isSolid()) {
+            Material type = check.getBlock().getType();
+            if (type.isSolid() || type == Material.WATER) {
                 return true;
             }
         }

@@ -1,15 +1,21 @@
 package ink.magma.zthlobby;
 
 import net.william278.huskhomes.api.HuskHomesAPI;
+import net.william278.huskhomes.position.Warp;
 import net.william278.huskhomes.user.OnlineUser;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerLoginEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.plugin.Plugin;
+import org.spigotmc.event.player.PlayerSpawnLocationEvent;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 
 public final class NewPlayerSpawnListener implements Listener {
 
@@ -21,57 +27,60 @@ public final class NewPlayerSpawnListener implements Listener {
     }
 
     @EventHandler
-    public void onPlayerJoin(PlayerJoinEvent event) {
-        Player player = event.getPlayer();
-        if (player.hasPlayedBefore() || !plugin.getConfig().getBoolean("new_player_spawn.enabled", true)) {
+    public void onPlayerLogin(PlayerLoginEvent event) {
+        newPlayerHandle(event.getPlayer());
+    }
+
+    @EventHandler
+    public void onPlayerSpawn(PlayerSpawnLocationEvent event) {
+        newPlayerHandle(event.getPlayer());
+    }
+
+    @EventHandler
+    public void onPlayerRespawn(PlayerRespawnEvent event) {
+        newPlayerHandle(event.getPlayer());
+    }
+
+    @EventHandler
+    public void onPlayerSpawnCommand(PlayerCommandPreprocessEvent event) {
+        if (!List.of("/spawn", "/cmi spawn").contains(event.getMessage())) {
             return;
+        }
+
+        if (newPlayerHandle(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    public boolean newPlayerHandle(Player player) {
+        if (player.hasPermission("zth.rules.agreed")) {
+            return false;
         }
 
         String warpName = plugin.getConfig().getString("new_player_spawn.warp_name", "lobby-new-player");
-        long delayTicks = Math.max(0L, plugin.getConfig().getLong("new_player_spawn.delay_ticks", 20L));
-
-        Bukkit.getScheduler().runTaskLater(plugin, () -> teleportNewPlayer(player, warpName), delayTicks);
-    }
-
-    private void teleportNewPlayer(Player player, String warpName) {
-        if (!player.isOnline()) {
-            return;
-        }
-
         Optional<HuskHomesAPI> api = getHuskHomes();
         if (api.isEmpty()) {
-            plugin.getLogger().warning("HuskHomes not found; teleporting new player to world spawn.");
-            teleportToWorldSpawn(player);
-            return;
+            plugin.getLogger().warning("HuskHomes not found; skipping new player warp handling.");
+            player.setFlying(false);
+            return true;
         }
 
         HuskHomesAPI huskHomes = api.get();
-        OnlineUser user = huskHomes.adaptUser(player);
-
-        huskHomes.getWarp(warpName).whenComplete((warp, throwable) -> Bukkit.getScheduler().runTask(plugin, () -> {
+        CompletableFuture<Optional<Warp>> getWarp = huskHomes.getWarp(warpName);
+        getWarp.thenAccept(result -> result.ifPresent(warp -> Bukkit.getScheduler().runTask(plugin, () -> {
             if (!player.isOnline()) {
                 return;
             }
 
-            if (throwable != null) {
-                plugin.getLogger().warning("Failed to get HuskHomes warp '" + warpName
-                        + "'; teleporting new player to world spawn.");
-                teleportToWorldSpawn(player);
-                return;
-            }
-
-            if (warp.isEmpty()) {
-                plugin.getLogger().warning("HuskHomes warp '" + warpName
-                        + "' not found; teleporting new player to world spawn.");
-                teleportToWorldSpawn(player);
-                return;
-            }
-
-            huskHomes.teleportBuilder(user)
-                    .target(warp.get())
+            OnlineUser onlineUser = huskHomes.adaptUser(player);
+            huskHomes.teleportBuilder(onlineUser)
+                    .target(warp)
                     .toTimedTeleport()
                     .execute();
-        }));
+        })));
+
+        player.setFlying(false);
+        return true;
     }
 
     private Optional<HuskHomesAPI> getHuskHomes() {
@@ -88,7 +97,4 @@ public final class NewPlayerSpawnListener implements Listener {
         return Optional.of(huskHomesAPI);
     }
 
-    private void teleportToWorldSpawn(Player player) {
-        player.teleport(player.getWorld().getSpawnLocation());
-    }
 }

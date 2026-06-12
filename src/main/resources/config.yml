@@ -17,13 +17,9 @@ world_settings:
   disable_fire_damage: true
   disable_drowning: true
   disable_death_message: true
-  disable_weather_change: false
-  disable_mob_spawning: false
 
 join_settings:
   extinguish: true
 
 new_player_spawn:
-  enabled: true
   warp_name: lobby-new-player
-  delay_ticks: 20
