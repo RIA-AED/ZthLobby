@@ -12,8 +12,8 @@ ZthLobby 是一个轻量级 Paper 大厅插件，用来替代当前大厅实际�
 
 ## 环境要求
 
-- Paper API `1.21`
-- Java `21` 或更高版本
+- Paper API `26.1.2`
+- Java `25` 或更高版本
 - Maven，用于从源码构建
 - HuskHomes，可选依赖；用于新玩家出生点传送
 
@@ -153,7 +153,7 @@ disabled-worlds:
 新玩家相关处理遵循以下逻辑：
 
 - 以 `zth.rules.agreed` 权限作为是否接管的判断
-- 接管 `PlayerLoginEvent`、`PlayerSpawnLocationEvent`、`PlayerRespawnEvent` 和 `/spawn`、`/cmi spawn`
+- 接管 `PlayerJoinEvent`、`PlayerRespawnEvent` 和 `/spawn`、`/cmi spawn`
 - 通过 HuskHomes 将玩家传送到配置的 warp
 - 如果 HuskHomes 不可用或 warp 不存在，则跳过传送
 
