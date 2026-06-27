@@ -48,7 +48,7 @@ double_jump:
 | 禁用溺水伤害 | `EntityDamageEvent` (DROWNING) | cancel |
 | 禁用虚空死亡 | `EntityDamageEvent` (VOID) | cancel + teleport to world spawn |
 | 禁用饥饿消耗 | `FoodLevelChangeEvent` | cancel |
-| 禁用死亡消息 | `PlayerDeathEvent` | `setDeathMessage(null)` |
+| 禁用死亡消息 | `PlayerDeathEvent` | `deathMessage(null)` |
 
 **配置项**：
 ```yaml
@@ -164,9 +164,9 @@ ZthLobby/
     <description>Lightweight DeluxeHub replacement for Zth lobby server</description>
 
     <properties>
-        <java.version>17</java.version>
-        <maven.compiler.source>17</maven.compiler.source>
-        <maven.compiler.target>17</maven.compiler.target>
+        <java.version>25</java.version>
+        <maven.compiler.source>25</maven.compiler.source>
+        <maven.compiler.target>25</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
@@ -185,7 +185,7 @@ ZthLobby/
         <dependency>
             <groupId>io.papermc.paper</groupId>
             <artifactId>paper-api</artifactId>
-            <version>1.21.4-R0.1-SNAPSHOT</version>
+            <version>26.1.2.build.72-stable</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
@@ -224,7 +224,7 @@ ZthLobby/
 name: ZthLobby
 version: '${project.version}'
 main: ink.magma.zthlobby.ZthLobby
-api-version: '1.21'
+api-version: '26.1.2'
 authors: [ MagmaBlock ]
 description: Lightweight lobby features - double jump, world protection, new player spawn
 softdepend: [ HuskHomes ]
@@ -467,7 +467,7 @@ public class WorldProtectionListener implements Listener {
         if (isDisabledWorld(player.getWorld().getName())) return;
 
         if (plugin.getConfig().getBoolean("world_settings.disable_death_message")) {
-            event.setDeathMessage(null);
+            event.deathMessage(null);
         }
     }
 }

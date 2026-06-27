@@ -88,7 +88,7 @@ public final class WorldProtectionListener implements Listener {
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player player = event.getEntity();
         if (!shouldBypass(player) && getBoolean("disable_death_message")) {
-            event.setDeathMessage(null);
+            event.deathMessage(null);
         }
     }
 
