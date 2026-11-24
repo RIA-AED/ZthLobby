@@ -117,6 +117,30 @@ new_player_spawn:
 
 ---
 
+### 6. 铁砧自动重生 (Anvil Respawn)
+
+云端大厅的铁砧被使用到破裂时，延迟在原位置放回一个完好铁砧，并向全服广播随机彩蛋消息。
+
+- 监听 Paper `AnvilDamagedEvent`，仅处理 `isBreaking() == true` 的损坏
+- 仅对不在 `disabled-worlds` 中的世界生效
+- 从原方块读取水平朝向；重建的 `ANVIL` 保持相同朝向
+- 延迟结束后仅在原位置为空气时放置，不覆盖玩家放置的方块
+- 广播消息三选一，使用 MiniMessage 解析，`{player}` 替换为触发玩家的名称；默认浅灰色
+- 消息列表可通过 `anvil_respawn.messages` 配置，留空则不广播；解析失败时记录警告并跳过
+
+**配置项**：
+```yaml
+anvil_respawn:
+  enabled: true
+  delay_seconds: 30
+  messages:
+    - "<gray>{player} 刚刚给云端修缮预算敲了个洞，消耗 279 粒铁粒。铁砧：我裂开了，财务也裂开了。</gray>"
+    - "<gray>{player} 刚刚把云端的某个坚硬无比的铁方块干碎了，警钟敲烂。</gray>"
+    - "<gray>哦，不！作案凶手是 {player}。</gray>"
+```
+
+---
+
 ## 权限节点
 
 | 权限 | 说明 |
@@ -140,7 +164,8 @@ ZthLobby/
         │               ├── DoubleJumpListener.java      # 二段跳
         │               ├── WorldProtectionListener.java # 世界保护
         │               ├── PlayerListener.java          # 加入灭火 + 重生飞行
-        │               └── NewPlayerSpawnListener.java  # 新玩家出生点传送
+        │               ├── NewPlayerSpawnListener.java  # 新玩家出生点传送
+        │               └── AnvilRespawnListener.java    # 铁砧破裂后自动重生
         └── resources/
             ├── plugin.yml
             └── config.yml
@@ -157,7 +182,7 @@ ZthLobby/
 
     <groupId>ink.magma</groupId>
     <artifactId>ZthLobby</artifactId>
-<version>1.1.0</version>
+<version>1.3.0</version>
     <packaging>jar</packaging>
 
     <name>ZthLobby</name>
@@ -272,6 +297,15 @@ new_player_spawn:
   enabled: true
   warp_name: lobby-new-player
   delay_ticks: 20  # 延迟传送（tick），0=立即
+
+# 铁砧破裂后自动重生
+anvil_respawn:
+  enabled: true
+  delay_seconds: 30
+  messages:
+    - "<gray>{player} 刚刚给云端修缮预算敲了个洞，消耗 279 粒铁粒。铁砧：我裂开了，财务也裂开了。</gray>"
+    - "<gray>{player} 刚刚把云端的某个坚硬无比的铁方块干碎了，警钟敲烂。</gray>"
+    - "<gray>哦，不！作案凶手是 {player}。</gray>"
 ```
 
 ## 实现细节
@@ -298,6 +332,8 @@ public final class ZthLobby extends JavaPlugin {
             new PlayerListener(this), this);
         getServer().getPluginManager().registerEvents(
             new NewPlayerSpawnListener(this), this);
+        getServer().getPluginManager().registerEvents(
+            new AnvilRespawnListener(this), this);
 
         getLogger().info("ZthLobby enabled");
     }
@@ -600,7 +636,7 @@ public class NewPlayerSpawnListener implements Listener {
 
 ## 部署步骤
 
-1. `mvn clean package` — 生成 `target/ZthLobby-1.1.0.jar`
+1. `mvn clean package` — 生成 `target/ZthLobby-1.3.0.jar`
 2. 将 JAR 复制到所有需要大厅功能的服务器 `plugins/`
 3. 在 lobby 服务器上：移除 `DeluxeHub-*.jar` + `DeluxeHub/` 目录
 4. 移除 `ZthLobbyFix-*.jar`（重生飞行功能已合并）

@@ -9,6 +9,7 @@ ZthLobby 是一个轻量级 Paper 大厅插件，用来替代当前大厅实际�
 - 玩家加入时灭火
 - 玩家重生后恢复飞行权限
 - 新玩家首次加入时传送到指定 HuskHomes warp
+- 云端大厅铁砧损坏后自动重生
 
 ## 环境要求
 
@@ -70,6 +71,42 @@ ZthLobby 监听 `PlayerToggleFlightEvent`，把生存/冒险模式玩家的飞�
 - 如果 HuskHomes 未安装、未启用或指定 warp 不存在，则回退传送到当前世界出生点
 - `plugin.yml` 中声明了 `softdepend: [HuskHomes]`，HuskHomes 存在时会先于 ZthLobby 加载
 
+### 铁砧自动重生
+
+云端大厅里的铁砧被使用到破损时，插件会保留原位置和朝向，并在配置的延迟后放回一个完好铁砧。
+
+行为细节：
+
+- 监听 Paper 的 `AnvilDamagedEvent`，只在本次使用会让铁砧彻底破裂时处理
+- 只处理不在 `disabled-worlds` 中的世界
+- 默认等待 `30` 秒后重建；若原位置已被其他方块占用则跳过，不覆盖玩家放置的方块
+- 重建时保留铁砧原来的水平朝向
+- 破裂瞬间从 `anvil_respawn.messages` 随机选择一条 MiniMessage 消息广播给全服，`{player}` 会替换为使用铁砧的玩家名
+
+默认彩蛋消息（三选一，浅灰色）：
+
+- `<gray>{player} 刚刚给云端修缮预算敲了个洞，消耗 279 粒铁粒。铁砧：我裂开了，财务也裂开了。</gray>`
+- `<gray>{player} 刚刚把云端的某个坚硬无比的铁方块干碎了，警钟敲烂。</gray>`
+- `<gray>哦，不！作案凶手是 {player}。</gray>`
+
+### 铁砧自动重生配置
+
+```yaml
+anvil_respawn:
+  enabled: true
+  delay_seconds: 30
+  messages:
+    - "<gray>{player} 刚刚给云端修缮预算敲了个洞，消耗 279 粒铁粒。铁砧：我裂开了，财务也裂开了。</gray>"
+    - "<gray>{player} 刚刚把云端的某个坚硬无比的铁方块干碎了，警钟敲烂。</gray>"
+    - "<gray>哦，不！作案凶手是 {player}。</gray>"
+```
+
+| 配置项 | 说明 |
+| --- | --- |
+| `enabled` | 是否启用铁砧自动重生和破裂广播 |
+| `delay_seconds` | 破裂后等待多少秒重建铁砧，`0` 表示下一 tick |
+| `messages` | 破裂时随机广播的 MiniMessage 消息列表，`{player}` 会替换为玩家名；留空则不广播 |
+
 ## 权限节点
 
 | 权限 | 说明 | 默认值 |
@@ -104,6 +141,14 @@ join_settings:
 
 new_player_spawn:
   warp_name: lobby-new-player
+
+anvil_respawn:
+  enabled: true
+  delay_seconds: 30
+  messages:
+    - "<gray>{player} 刚刚给云端修缮预算敲了个洞，消耗 279 粒铁粒。铁砧：我裂开了，财务也裂开了。</gray>"
+    - "<gray>{player} 刚刚把云端的某个坚硬无比的铁方块干碎了，警钟敲烂。</gray>"
+    - "<gray>哦，不！作案凶手是 {player}。</gray>"
 ```
 
 ### `disabled-worlds`
@@ -166,13 +211,13 @@ mvn clean package
 构建完成后，插件 JAR 位于：
 
 ```text
-target/ZthLobby-1.1.0.jar
+target/ZthLobby-1.3.0.jar
 ```
 
 ## 部署
 
 1. 执行 `mvn clean package` 构建插件。
-2. 将 `target/ZthLobby-1.1.0.jar` 复制到服务器的 `plugins/` 目录。
+2. 将 `target/ZthLobby-1.3.0.jar` 复制到服务器的 `plugins/` 目录。
 3. 从 `plugins/` 目录移除旧的 DeluxeHub JAR。
 4. 如果不再需要旧配置，移除 DeluxeHub 的配置目录。
 5. 移除旧的 `ZthLobbyFix` JAR，因为重生恢复飞行功能已经合并进 ZthLobby。
@@ -192,7 +237,8 @@ ZthLobby/
 │   ├── DoubleJumpListener.java
 │   ├── WorldProtectionListener.java
 │   ├── PlayerListener.java
-│   └── NewPlayerSpawnListener.java
+│   ├── NewPlayerSpawnListener.java
+│   └── AnvilRespawnListener.java
 └── src/main/resources/
     ├── plugin.yml
     └── config.yml

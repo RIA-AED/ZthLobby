@@ -23,3 +23,11 @@ join_settings:
 
 new_player_spawn:
   warp_name: lobby-new-player
+
+anvil_respawn:
+  enabled: true
+  delay_seconds: 30
+  messages:
+    - "<gray>{player} 刚刚给云端修缮预算敲了个洞，消耗 279 粒铁粒。铁砧：我裂开了，财务也裂开了。</gray>"
+    - "<gray>{player} 刚刚把云端的某个坚硬无比的铁方块干碎了，警钟敲烂。</gray>"
+    - "<gray>哦，不！作案凶手是 {player}。</gray>"
